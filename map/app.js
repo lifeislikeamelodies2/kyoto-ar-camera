@@ -271,15 +271,16 @@
     const url=URL.createObjectURL(file);
     try{const img=new Image();img.src=url;await img.decode();const scale=Math.min(1,1800/Math.max(img.naturalWidth,img.naturalHeight)),canvas=document.createElement('canvas');canvas.width=Math.round(img.naturalWidth*scale);canvas.height=Math.round(img.naturalHeight*scale);const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);return await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error('写真を読み込めませんでした。')),'image/jpeg',.9));}finally{URL.revokeObjectURL(url);}
   }
-  let uploadTicket=0,uploadFile=null,uploadMetadata=null,uploadReading=false,uploadSaving=false,uploadMap=null;
+  let uploadTicket=0,uploadFile=null,uploadMetadata=null,uploadReading=false,uploadSaving=false,uploadMap=null,uploadBatch=null;
   function clearUploadMap(){if(uploadMap){uploadMap.remove();uploadMap=null;}}
   function resetUpload(){
-    uploadTicket++;uploadFile=null;uploadMetadata=null;uploadReading=false;clearUploadMap();
+    uploadTicket++;uploadFile=null;uploadMetadata=null;uploadReading=false;uploadBatch=null;clearUploadMap();$('uploadSingleFields').hidden=false;$('uploadBatchFields').hidden=true;$('uploadBatchList').replaceChildren();
     $('uploadForm').reset();$('photoTime').value='';$('photoTime').disabled=false;$('photoFile').disabled=false;
     $('photoGpsSection').hidden=true;$('photoMetadataStatus').textContent='写真を選ぶと、撮影場所と日時を読み取ります。';
     $('photoTimeNote').textContent='写真の撮影日時を確認してください。';$('photoGpsPreviewStatus').textContent='';updateUploadChoice();
   }
   function updateUploadChoice(){
+    if(uploadBatch){updateBatchChoice();return;}
     const use=!!uploadMetadata?.point&&$('usePhotoGps').checked;
     $('photoUploadSubmit').disabled=uploadReading||uploadSaving||!uploadFile;
     $('photoUploadSubmit').textContent=uploadReading?'写真の情報を読み取り中…':uploadSaving?'写真を保存中…':!uploadFile?'写真を選択してください':use?'この日時・場所で保存':'この日時で保存して地点を選ぶ';
@@ -299,7 +300,9 @@
     }catch(_){$('photoGpsPreviewStatus').textContent='この端末では確認用の地図を表示できません。座標を確認するか、地点を手動指定してください。';}
   }
   async function readUploadPhoto(){
-    const ticket=++uploadTicket,file=$('photoFile').files[0];
+    const ticket=++uploadTicket,files=Array.from($('photoFile').files),file=files[0];
+    uploadBatch=null;$('uploadBatchList').replaceChildren();$('uploadBatchFields').hidden=true;$('uploadSingleFields').hidden=false;$('photoTime').disabled=false;
+    if(files.length>1){await readUploadBatch(files,ticket);return;}
     uploadFile=null;uploadMetadata=null;clearUploadMap();$('photoGpsSection').hidden=true;$('photoTime').value='';$('photoTimeNote').textContent='';
     if(!file){uploadReading=false;updateUploadChoice();return;}
     if(file.size>25*1024*1024){uploadReading=false;$('photoMetadataStatus').textContent='写真は25MB以下で選択してください。';updateUploadChoice();return;}
@@ -316,6 +319,7 @@
   }
   async function upload(event){
     event.preventDefault();if(uploadReading||uploadSaving)return;
+    if(uploadBatch){await saveUploadBatch();return;}
     const file=$('photoFile').files[0];if(!file||file!==uploadFile){toast('写真を選び直してください。');return;}
     const capturedAt=PhotoMetadata.fromJapanInput($('photoTime').value);if(!capturedAt){toast('撮影日時を入力してください。');return;}
     const originalMetadata=PhotoMetadata.original(uploadMetadata),point=$('usePhotoGps').checked&&uploadMetadata?.point?[...uploadMetadata.point]:null;
@@ -327,6 +331,69 @@
       if(point){fitDay();toast('写真の撮影場所と日時で保存しました。');}else startPlace({type:'photo',id:photo.id});
     }finally{uploadSaving=false;$('photoFile').disabled=false;$('photoTime').disabled=false;updateUploadChoice();}
   }
+  function updateBatchChoice(){
+    const pending=uploadBatch.filter(p=>!p.saved&&p.include.checked);
+    const locked=uploadReading||uploadSaving;
+    for(const p of uploadBatch){
+      p.include.disabled=locked||p.saved||p.tooLarge;
+      p.date.disabled=locked||p.saved||!p.include.checked;
+      p.gps.disabled=locked||p.saved||!p.include.checked||!p.metadata?.point;
+    }
+    $('photoUploadSubmit').disabled=locked||!pending.length||pending.some(p=>!PhotoMetadata.fromJapanInput(p.date.value));
+    $('photoUploadSubmit').textContent=uploadReading?'写真の情報を読み取り中…':uploadSaving?'写真を保存中…':pending.length?pending.length+'枚をまとめて保存':'保存する写真を選んでください';
+    $('photoUploadHelp').textContent='撮影日時がない写真は日時を入力してください。位置情報がない写真は保存後に個別に地点を指定できます。';
+  }
+  async function readUploadBatch(files,ticket){
+    uploadFile=null;uploadMetadata=null;clearUploadMap();uploadReading=true;
+    $('uploadSingleFields').hidden=true;$('photoTime').disabled=true;$('photoGpsSection').hidden=true;$('uploadBatchFields').hidden=false;
+    const list=$('uploadBatchList');
+    const batch=uploadBatch=files.map((file,i)=>{
+      const field=el('fieldset','report-modes'),legend=el('legend','',`写真 ${i+1} · ${file.name}`);
+      const include=el('input');include.type='checkbox';include.checked=file.size<=25*1024*1024;
+      const label=el('label','check-row');label.append(include,document.createTextNode('この写真を追加する'));
+      const date=el('input');date.type='datetime-local';date.step='1';const dateLabel=el('label','field','撮影日時（日本時間）');dateLabel.append(date);
+      const gps=el('input');gps.type='checkbox';const gpsLabel=el('label','check-row');gpsLabel.append(gps,document.createTextNode('写真に記録された撮影場所を使う'));gpsLabel.hidden=true;
+      const note=el('p','fine','読み取り待ち…');
+      field.append(legend,label,dateLabel,gpsLabel,note);list.append(field);
+      const p={file,id:crypto.randomUUID(),include,date,gps,gpsLabel,note,metadata:null,saved:false,tooLarge:file.size>25*1024*1024};
+      include.addEventListener('change',updateUploadChoice);date.addEventListener('input',updateUploadChoice);date.addEventListener('change',updateUploadChoice);return p;
+    });
+    updateUploadChoice();
+    for(let i=0;i<batch.length;i++){
+      if(ticket!==uploadTicket)return;
+      const p=batch[i];$('photoMetadataStatus').textContent=`写真の情報を読み取っています… ${i+1} / ${batch.length}枚`;
+      if(p.tooLarge){p.note.textContent='25MBを超えるため追加できません。';continue;}
+      try{p.metadata=await PhotoMetadata.read(p.file);}catch(_){p.metadata={point:null,capturedAt:null};}
+      if(ticket!==uploadTicket)return;
+      const md=p.metadata;
+      p.date.value=md.capturedAt?PhotoMetadata.japanInput(md.capturedAt):'';
+      p.gps.checked=!!md.point;p.gpsLabel.hidden=!md.point;
+      p.note.textContent=(md.capturedAt?(md.assumedTimezone?'時差情報なし・日本時間として読み取り。':'撮影日時を読み取りました。'):'撮影日時を入力してください。')+(md.point?` 緯度 ${md.point[1].toFixed(6)} / 経度 ${md.point[0].toFixed(6)}`:' 位置情報なし。');
+    }
+    if(ticket!==uploadTicket)return;
+    uploadReading=false;$('photoMetadataStatus').textContent=`${batch.length}枚を選択しました。写真ごとの情報をご確認ください。`;updateUploadChoice();
+  }
+  async function saveUploadBatch(){
+    const batch=uploadBatch,pending=batch.filter(p=>!p.saved&&p.include.checked);
+    if(!pending.length||pending.some(p=>!PhotoMetadata.fromJapanInput(p.date.value)))return;
+    uploadSaving=true;$('photoFile').disabled=true;updateUploadChoice();
+    const saved=[];let failures=0;
+    try{
+      for(let i=0;i<pending.length;i++){
+        const p=pending[i];$('photoMetadataStatus').textContent=`写真を保存しています… ${i+1} / ${pending.length}枚`;
+        try{
+          const capturedAt=PhotoMetadata.fromJapanInput(p.date.value),point=p.gps.checked&&p.metadata?.point?[...p.metadata.point]:null;
+          const blob=await resizePhoto(p.file);
+          await DB.addPhoto({id:p.id,capturedAt,point,title:'',blob,source:'upload',accuracy:null,originalMetadata:PhotoMetadata.original(p.metadata)});
+          p.saved=true;saved.push({capturedAt,point});p.note.textContent='保存済み';
+        }catch(e){failures++;p.note.textContent='保存できませんでした。画像形式や空き容量を確認して再試行してください。';}
+      }
+      if(saved.length){const days=saved.map(p=>C.day(p.capturedAt)).sort();state.date=days.at(-1);await refresh();setTab('photos');fitDay();}
+      const total=batch.filter(p=>p.saved).length;
+      if(failures){$('photoMetadataStatus').textContent=`合計 ${total}枚を保存しました。今回 ${failures}枚が失敗しました。保存済みの写真は再追加せず、失敗した写真だけ再試行できます。`;}
+      else{$('uploadDialog').close();toast(`${total}枚の写真を保存しました。位置情報がない写真は各写真から地点を指定できます。`);}
+    }finally{uploadSaving=false;$('photoFile').disabled=false;updateUploadChoice();}
+  }
   // Controls are attached before startup so a map/CDN failure cannot hide saved photos.
   act('dayReportBtn',()=>{if(state.draft){toast('ルートを保存するか、編集を終了してから画像を作成してください。');return;}DayReport.open({date:state.date,photos:C.dailyPhotos(state.photos,state.date),route:savedRoute()});});
   act('photosTab',()=>setTab('photos'));act('routeTab',()=>setTab('route'));act('settingsBtn',settings);
@@ -335,7 +402,7 @@
   $('locate').addEventListener('click',()=>{enableHeading();startLocation(true);});
   act('fit',()=>fitDay());act('mapHint',()=>{if(state.placing)endPlace();});
   $('date').addEventListener('change',()=>changeDate($('date').value).catch(fail));act('previousDate',()=>relativeDate(-1));act('nextDate',()=>relativeDate(1));
-  document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>$(b.dataset.close).close()));
+  document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.close==='uploadDialog'&&uploadSaving)return;$(b.dataset.close).close();}));
   act('saveMemo',async()=>{
     const p=state.photos.find(p=>p.id===state.selected);if(!p)return;
     const title=$('photoMemo').value.trim();$('saveMemo').disabled=true;
@@ -358,6 +425,7 @@
   act('uploadBtn',()=>{if(state.draft){toast('ルートの編集を終了してから写真を追加してください。');return;}resetUpload();$('uploadDialog').showModal();});
   $('photoFile').addEventListener('change',()=>readUploadPhoto().catch(fail));
   $('usePhotoGps').addEventListener('change',updateUploadChoice);
+  $('uploadDialog').addEventListener('cancel',e=>{if(uploadSaving)e.preventDefault();});
   $('uploadDialog').addEventListener('close',()=>{uploadTicket++;clearUploadMap();});
   $('uploadForm').addEventListener('submit',e=>upload(e).catch(fail));
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stopLocation();else if(state.mapReady)startLocation(false);});
