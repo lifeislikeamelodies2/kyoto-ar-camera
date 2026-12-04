@@ -1049,6 +1049,8 @@
 
     #recordOnMap { grid-column: 1 / -1; background: #425f4c; border-color: #64846c; color: #fff; }
     #mapRecordStatus:empty { display: none; }
+    #recordOnAlbum { grid-column:1/-1;background:#ede3d2;color:#35493f;border-color:#c9bca5; }
+    .album-link { color:inherit;font-size:12px;text-decoration:underline;white-space:nowrap; }
   </style>
 </head>
 
@@ -1067,6 +1069,7 @@
           title="スタンプ操作を表示／非表示"
         >×</button>
         <button id="switchCamera" type="button" disabled>内／外カメラ切替</button>
+        <a href="./album/" class="album-link">アルバム</a>
       </div>
     </div>
 
@@ -1171,6 +1174,8 @@
       <button id="retake" type="button">撮り直す</button>
       <button id="save" class="save" type="button">保存・共有</button>
       <button id="recordOnMap" type="button" disabled>地図で記録する</button>
+      <button id="recordOnAlbum" type="button" disabled>アルバムに追加（地図なし）</button>
+      <a href="./album/" class="album-link" style="grid-column:1/-1;text-align:center;padding:8px">アルバムを開く</a>
     </div>
 
     <p id="mapRecordStatus" class="hint" role="status" aria-live="polite"></p>
@@ -1182,7 +1187,8 @@
   <canvas id="canvas" hidden></canvas>
   <script src="map/core.js?v=1"></script>
   <script src="map/store.js?v=20261022-thumbnails"></script>
-  <script src="map/camera-bridge.js?v=1"></script>
+  <script src="album/store.js?v=20261205"></script>
+  <script src="map/camera-bridge.js?v=20261205-album"></script>
 
   <script>
     (() => {
