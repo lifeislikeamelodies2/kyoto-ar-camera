@@ -7,8 +7,8 @@
     if(selected.length<1)throw new Error('掲載する写真を１枚以上選んでください。');
     return selected;
   }
-  function layout(count){
-    const width=1080,margin=48,mapY=190,mapW=984,mapH=656,gridY=1100,gap=28,cardW=478,cardH=414;
+  function layout(count,includeMap=true){
+    const width=1080,margin=48,mapY=190,mapW=984,mapH=includeMap?656:0,gridY=includeMap?1100:410,gap=28,cardW=478,cardH=414;
     const rows=Math.ceil(count/2),height=gridY+Math.max(1,rows)*(cardH+gap)+90;
     // Bound both pixel area and the longest dimension for mobile canvas memory.
     const scale=Math.min(1,Math.sqrt(12000000/(width*height)),16000/height);
@@ -29,13 +29,14 @@
     ctx.fillStyle='#fff';ctx.font='bold 23px sans-serif';ctx.textAlign='center';ctx.fillText(String(number),x,y-23);ctx.restore();
   }
   async function render(data,env){
-    const L=layout(data.photos.length),canvas=env.createCanvas(L.pixelWidth,L.pixelHeight),ctx=canvas.getContext('2d');
+    const includeMap=data.includeMap!==false,L=layout(data.photos.length,includeMap),canvas=env.createCanvas(L.pixelWidth,L.pixelHeight),ctx=canvas.getContext('2d');
     if(!ctx)throw new Error('画像を作成できませんでした。選択する写真を減らしてお試しください。');
     ctx.scale(L.scale,L.scale);ctx.fillStyle='#f7f2e7';ctx.fillRect(0,0,L.width,L.height);
     const text=(s,x,y,size=28,color='#383d32',font='sans-serif')=>{ctx.fillStyle=color;ctx.font=`${size}px ${font}`;ctx.fillText(s,x,y);};
     text('KYOTO · TRAVEL JOURNAL',48,55,18,'#7d806b');text('旅のしるし',48,122,48,'#383d32','"Noto Serif JP", serif');
     const date=new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'long',day:'numeric'}).format(new Date(data.date+'T12:00:00+09:00'));
     ctx.textAlign='right';text(date,1032,88,30);text(data.mode==='all'?`すべての写真 · ${data.photos.length}枚`:`選んだスポット · ${data.photos.length}か所 / 全${data.totalPhotos}枚`,1032,133,22,'#807b6c');ctx.textAlign='left';
+    if(includeMap){
     ctx.fillStyle='#e7dfcb';ctx.fillRect(48,L.mapY,L.mapW,L.mapH);
     if(data.mapCanvas){
       ctx.save();ctx.filter='sepia(0.45) saturate(0.65)';ctx.drawImage(data.mapCanvas,48,L.mapY,L.mapW,L.mapH);ctx.restore();
@@ -46,7 +47,8 @@
       text('© OpenStreetMap contributors · openstreetmap.org/copyright',69,L.mapY+L.mapH-23,17,'#625e52');
       text('N ↑',L.mapW-30,L.mapY+45,23,'#4c5e45');
     }else{text('撮影地点が未設定のため、地図はありません。',90,L.mapY+L.mapH/2,30,'#807b6c');}
-    const metricY=L.mapY+L.mapH+57;
+    }
+    const metricY=includeMap?L.mapY+L.mapH+57:205;
     text('この日の確定ルート距離',48,metricY,23,'#807b6c');text(data.distanceLabel,48,metricY+62,48,'#425f4c','Georgia, serif');
     ctx.textAlign='right';text('画像に掲載する写真',1032,metricY,23,'#807b6c');text(data.photos.length+' 枚',1032,metricY+62,40,'#425f4c');ctx.textAlign='left';
     text(data.routeNote,48,metricY+102,20,'#807b6c');

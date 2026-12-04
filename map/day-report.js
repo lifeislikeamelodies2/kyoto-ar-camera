@@ -3,6 +3,7 @@
   const $=id=>document.getElementById(id),C=TravelCore,R=TravelReportRenderer;
   let data=null,selected=new Set(),map=null,markers=[],mapError=false,blob=null,resultUrl=null,photoPreviews,busy=false,session=0,abort=null;
   const mode=()=>$('reportSelectedMode').checked?'selected':'all';
+  const includeMap=()=>$('reportIncludeMap').checked;
   function chosen(){return R.choose(data.photos,mode(),[...selected]);}
   function status(text){$('reportStatus').textContent=text;}
   function clearResult(){if(resultUrl)URL.revokeObjectURL(resultUrl);resultUrl=null;blob=null;$('reportImage').removeAttribute('src');$('reportResult').hidden=true;}
@@ -10,10 +11,16 @@
   function configure(){
     clearResult();$('reportChoices').hidden=mode()!=='selected';$('reportSelectionCount').hidden=mode()!=='selected';$('reportSelectionCount').textContent=`${selected.size} 枚を選択中（上限なし）`;
     $('reportChoices').querySelectorAll('input').forEach(input=>{input.disabled=busy;});
-    $('reportAllMode').disabled=busy;$('reportSelectedMode').disabled=busy||!data.photos.length;
+    $('reportAllMode').disabled=busy;$('reportSelectedMode').disabled=busy||!data.photos.length;$('reportIncludeMap').disabled=busy;
     $('reportCreate').disabled=busy||(!data.photos.length&&!data.route)||(mode()==='selected'&&!selected.size);
-    status(!data.photos.length&&!data.route?'この日の記録はありません。':mode()==='selected'&&!selected.size?'掲載する写真を１枚以上、自由に選んでください。':'地図と距離は１日全体、写真は選んだ範囲を掲載します。');
+    status(!data.photos.length&&!data.route?'この日の記録はありません。':mode()==='selected'&&!selected.size?'掲載する写真を１枚以上、自由に選んでください。':includeMap()?'地図と距離は１日全体、写真は選んだ範囲を掲載します。':'地図なしで、１日全体の距離と選んだ写真を掲載します。');
     updatePins();
+  }
+  function toggleMap(){
+    configure();
+    const previous=map;map=null;markers=[];previous?.remove();mapError=false;
+    $('reportMap').hidden=true;$('reportMapNote').hidden=!includeMap();
+    if(includeMap())makeMap(session);
   }
   function updatePins(){
     if(!map)return;markers.forEach(m=>m.remove());markers=[];
@@ -35,7 +42,7 @@
       const bounds=points.reduce((bounds,p)=>bounds.extend(p),new maplibregl.LngLatBounds(points[0],points[0]));
       current.fitBounds(bounds,{padding:{top:44,bottom:36,left:32,right:32},maxZoom:15,duration:0});
       current.on('load',()=>{
-        if(token!==session)return;
+        if(token!==session||current!==map||!includeMap())return;
         const segments=data.route?.segments||[];
         current.addSource('report-route',{type:'geojson',data:{type:'FeatureCollection',features:segments.map(s=>({type:'Feature',properties:{kind:s.kind},geometry:{type:'LineString',coordinates:s.coordinates}}))}});
         current.addLayer({id:'report-route-halo',type:'line',source:'report-route',paint:{'line-color':'#fff9e9','line-width':7}});
@@ -43,8 +50,8 @@
         current.addLayer({id:'report-manual',type:'line',source:'report-route',filter:['!=',['get','kind'],'road'],paint:{'line-color':'#a87d3d','line-width':3,'line-dasharray':[2,2]}});
         updatePins();
       });
-      current.on('error',()=>{if(token===session){mapError=true;status('地図の読み込みに失敗しました。通信を確認し、この画面を開き直してください。');}});
-      requestAnimationFrame(()=>{if(token===session)current.resize();});
+      current.on('error',()=>{if(token===session&&current===map&&includeMap()){mapError=true;status('地図の読み込みに失敗しました。MAPをつけない設定でも画像を作成できます。');}});
+      requestAnimationFrame(()=>{if(token===session&&current===map&&includeMap())current.resize();});
     }catch(_){mapError=true;status('この端末では地図画像を準備できませんでした。ページを再読み込みしてください。');}
   }
   function waitForMap(signal){
@@ -63,16 +70,16 @@
     if(busy||!data)return;
     const token=session;let canvas=null,snapshot=null;
     try{
-      const photos=chosen();busy=true;configure();status('地図と写真をまとめています…');abort=new AbortController();await waitForMap(abort.signal);
+      const photos=chosen(),withMap=includeMap();busy=true;configure();status(withMap?'地図と写真をまとめています…':'写真をまとめています…');abort=new AbortController();if(withMap)await waitForMap(abort.signal);
       if(token!==session)return;
       let pins=[];
-      if(map){
+      if(withMap&&map){
         const original=map.getCanvas();snapshot=document.createElement('canvas');snapshot.width=original.width;snapshot.height=original.height;snapshot.getContext('2d').drawImage(original,0,0);
         const rect=map.getContainer();pins=photos.filter(p=>C.validPoint(p.point)).map(p=>{const xy=map.project(p.point);return {number:p.number,color:p.color,x:xy.x/rect.clientWidth,y:xy.y/rect.clientHeight};});
       }
       if(document.fonts)await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,2500))]);
       if(token!==session)return;
-      canvas=await R.render({date:data.date,mode:mode(),photos,totalPhotos:data.photos.length,mapCanvas:snapshot,pins,hasRoute:!!data.route,distanceLabel:data.route?C.formatDistance(C.totalDistance([data.route])):'未確定',routeNote:!data.route?'ルートを確認して保存すると、この日の距離を掲載できます。':data.route.segments.some(s=>s.kind!=='road')?'１日全体の距離 · 手動・直線区間を含む概算です。':'１日全体の距離 · 保存済みルートに基づく目安です。'}, {
+      canvas=await R.render({date:data.date,mode:mode(),photos,totalPhotos:data.photos.length,includeMap:withMap,mapCanvas:snapshot,pins,hasRoute:!!data.route,distanceLabel:data.route?C.formatDistance(C.totalDistance([data.route])):'未確定',routeNote:!data.route?'ルートを確認して保存すると、この日の距離を掲載できます。':data.route.segments.some(s=>s.kind!=='road')?'１日全体の距離 · 手動・直線区間を含む概算です。':'１日全体の距離 · 保存済みルートに基づく目安です。'}, {
         createCanvas:(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;},decodeImage:async(_,photo)=>{const blob=await TravelStore.getPhotoBlob(photo.id);if(token!==session)throw new Error('作成を中止しました。');return PhotoImages.decode(blob);},releaseImage:PhotoImages.release,cancelled:()=>token!==session,
         onProgress:(done,total)=>{if(token===session)status(`写真を配置しています… ${done} / ${total}枚`);}
       });
@@ -84,7 +91,7 @@
     }catch(e){if(token===session)status(e.name==='SecurityError'?'地図画像を取得できませんでした。ページを再読み込みしてお試しください。':e.message||'画像を作成できませんでした。');}
     finally{
       if(canvas){canvas.width=1;canvas.height=1;}if(snapshot){snapshot.width=1;snapshot.height=1;}
-      if(token===session){busy=false;$('reportAllMode').disabled=false;$('reportSelectedMode').disabled=!data.photos.length;$('reportCreate').disabled=false;$('reportChoices').querySelectorAll('input').forEach(input=>input.disabled=false);}
+      if(token===session){busy=false;$('reportIncludeMap').disabled=false;$('reportAllMode').disabled=false;$('reportSelectedMode').disabled=!data.photos.length;$('reportCreate').disabled=false;$('reportChoices').querySelectorAll('input').forEach(input=>input.disabled=false);}
     }
   }
   async function save(){
@@ -98,7 +105,7 @@
   function open(value){
     if($('reportDialog').open)return;
     clear();data={date:value.date,photos:value.photos.map(p=>({...p,point:p.point?[...p.point]:null})),route:value.route?.confirmed?JSON.parse(JSON.stringify(value.route)):null};mapError=false;selected=new Set();
-    $('reportAllMode').checked=true;$('reportSelectedMode').checked=false;$('reportDate').textContent=data.date+' の記録';$('reportChoices').replaceChildren();
+    $('reportAllMode').checked=true;$('reportSelectedMode').checked=false;$('reportIncludeMap').checked=true;$('reportDate').textContent=data.date+' の記録';$('reportChoices').replaceChildren();
     photoPreviews=PhotoImages.previews($('reportChoices'));
     data.photos.forEach((p,i)=>{
       const label=document.createElement('label');label.className='report-choice';const input=document.createElement('input');input.type='checkbox';input.value=p.id;input.setAttribute('aria-label',`写真 ${i+1} を掲載`);
@@ -106,9 +113,9 @@
       const text=document.createElement('span');text.textContent=`写真 ${i+1} · ${new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit'}).format(new Date(p.capturedAt))}${p.title?' · '+p.title:''}${p.point?'':'（地点未設定）'}`;
       input.addEventListener('change',()=>{if(input.checked){selected.add(p.id);}else selected.delete(p.id);configure();});label.append(input,img,text);$('reportChoices').append(label);
     });
-    $('reportDialog').showModal();configure();makeMap(session);
+    $('reportDialog').showModal();toggleMap();
   }
-  $('reportAllMode').addEventListener('change',configure);$('reportSelectedMode').addEventListener('change',configure);
+  $('reportIncludeMap').addEventListener('change',toggleMap);$('reportAllMode').addEventListener('change',configure);$('reportSelectedMode').addEventListener('change',configure);
   $('reportCreate').addEventListener('click',create);$('reportSave').addEventListener('click',()=>save().catch(e=>status(e.message)));
   $('reportClose').addEventListener('click',()=>$('reportDialog').close());$('reportDialog').addEventListener('close',clear);
   window.DayReport={open};

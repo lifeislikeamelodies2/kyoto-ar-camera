@@ -26,3 +26,14 @@ test('render includes all selected photos and labels only supplied daily distanc
   assert.equal(decoded.length,18);assert.equal(released,18);assert.ok(texts.includes('未確定'));assert.ok(texts.some(s=>s.startsWith('写真 15')));assert.ok(texts.some(s=>s.includes('地点未設定')));
   assert.ok(texts.includes('撮影地点が未設定のため、地図はありません。'));
 });
+
+ test('map-free reports omit the map and its placeholder, keep distance and every selected photo, and compact the layout',async()=>{
+  const texts=[],drawn=[],mapCanvas={tag:'map'};let released=0;
+  const ctx=new Proxy({measureText:s=>({width:s.length*10}),fillText:s=>texts.push(s),drawImage:img=>drawn.push(img)},{get:(o,k)=>k in o?o[k]:()=>{}});
+  const selected=R.choose(photos,'selected',['p3','p15']).map(p=>({...p,blob:p.id,capturedAt:'2026-10-10T01:00:00Z'}));
+  const input={date:'2026-10-10',mode:'selected',photos:selected,totalPhotos:18,includeMap:false,mapCanvas,pins:[],hasRoute:true,distanceLabel:'5.2 km',routeNote:'保存済みルート'};
+  let dimensions;await R.render(input,{createCanvas:(w,h)=>{dimensions=[w,h];return {getContext:()=>ctx};},decodeImage:async id=>({id,width:100,height:100}),releaseImage:()=>released++});
+  assert.equal(drawn.length,2);assert.equal(released,2);assert.ok(!drawn.includes(mapCanvas));assert.ok(!texts.some(s=>s.includes('OpenStreetMap')||s.includes('地図はありません')));assert.ok(texts.includes('5.2 km'));assert.ok(texts.some(s=>s.startsWith('写真 15')));
+  assert.ok(dimensions[1]<R.layout(2).pixelHeight);assert.equal(R.layout(2,false).mapH,0);
+  for(const n of [0,1,18,500,2000]){const l=R.layout(n,false);assert.ok(l.pixelHeight<=16000&&l.pixelWidth*l.pixelHeight<=12000000);if(n)assert.ok(l.gridY+Math.floor((n-1)/2)*(l.cardH+l.gap)+l.cardH<l.height);}
+});
