@@ -67,15 +67,15 @@
   }
   async function create(){
     if(busy||!data)return;
+    if(R.VERSION!=='20261206-map-export-v2'){status('画像生成機能が旧版です。ページを再読み込みしてください。');return;}
     const token=session;let canvas=null,snapshot=null;
     try{
       const photos=chosen(),withMap=includeMap();busy=true;configure();status(withMap?'地図と写真をまとめています…':'写真をまとめています…');abort=new AbortController();if(withMap)await waitForMap(abort.signal);
       if(token!==session)return;
       let pins=[];
       if(withMap&&map){
-        const original=map.getCanvas();snapshot=document.createElement('canvas');snapshot.width=original.width;snapshot.height=original.height;const ctx=snapshot.getContext('2d',{willReadFrequently:true});if(!ctx)throw new Error('地図画像を作成できませんでした。');
+        const original=map.getCanvas();snapshot=document.createElement('canvas');snapshot.width=original.width;snapshot.height=original.height;const ctx=snapshot.getContext('2d');if(!ctx)throw new Error('地図画像を作成できませんでした。');
         ctx.drawImage(original,0,0);
-        const pixels=ctx.getImageData(0,0,snapshot.width,snapshot.height);C.applyMapTone(pixels.data);ctx.putImageData(pixels,0,0);
         const rect=map.getContainer();pins=photos.filter(p=>C.validPoint(p.point)).map(p=>{const xy=map.project(p.point);return {number:p.number,color:p.color,x:xy.x/rect.clientWidth,y:xy.y/rect.clientHeight};});
       }
       if(document.fonts)await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,2500))]);
@@ -87,7 +87,7 @@
       const result=await new Promise((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error('画像を作成できませんでした。写真の枚数を減らして再度お試しください。')),'image/png'));
       if(token!==session)return;
       blob=result;resultUrl=URL.createObjectURL(result);$('reportImage').src=resultUrl;$('reportResult').hidden=false;
-      status(`画像を作成しました（${canvas.width} × ${canvas.height}）。「画像を保存・共有」から保存できます。`);
+      status(`画像を作成しました（${canvas.width} × ${canvas.height}）。${snapshot?'古地図色補正済み。':''}「画像を保存・共有」から保存できます。`);
       $('reportResult').scrollIntoView({block:'start',behavior:'smooth'});
     }catch(e){if(token===session)status(e.name==='SecurityError'?'地図画像を取得できませんでした。ページを再読み込みしてお試しください。':e.message||'画像を作成できませんでした。');}
     finally{

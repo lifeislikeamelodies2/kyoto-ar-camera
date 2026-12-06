@@ -38,4 +38,18 @@ test('render includes all selected photos and labels only supplied daily distanc
   for(const n of [0,1,18,500,2000]){const l=R.layout(n,false);assert.ok(l.pixelHeight<=16000&&l.pixelWidth*l.pixelHeight<=12000000);if(n)assert.ok(l.gridY+Math.floor((n-1)/2)*(l.cardH+l.gap)+l.cardH<l.height);}
 });
 
-test('pre-toned map is drawn once with no extra filters; photos are not tinted',async()=>{const draws=[],mapCanvas={id:'map'};const ctx=new Proxy({measureText:s=>({width:s.length*10}),drawImage(img){draws.push({id:img.id,filter:this.filter});},filter:'none'},{get:(o,k)=>k in o?o[k]:()=>{}});await R.render({date:'2026-12-04',mode:'all',photos:[{id:'photo',number:1,capturedAt:'2026-12-04T01:00Z'}],totalPhotos:1,mapCanvas,pins:[],distanceLabel:'未確定',routeNote:''},{createCanvas:()=>({getContext:()=>ctx}),decodeImage:async()=>({id:'photo',width:100,height:100})});assert.deepEqual(draws,[{id:'map',filter:'none'},{id:'photo',filter:'none'}]);});
+test('raw map is color-corrected in the final output before pins and photos, once at actual pixel scale',async()=>{
+  for(const count of [1,59]){
+    const calls=[],mapCanvas={id:'map'},raw=[100,200,70,255],pixel=new Uint8ClampedArray(raw);
+    const ctx=new Proxy({measureText:s=>({width:s.length*10}),drawImage(img){calls.push(['draw',img.id]);},getImageData(x,y,w,h){calls.push(['read',x,y,w,h]);return {data:pixel};},putImageData(p,x,y){calls.push(['write',x,y,[...p.data]]);},fillText(s){if(s==='7')calls.push(['pin']);}},{get:(o,k)=>k in o?o[k]:()=>{}});
+    const photos=Array.from({length:count},(_,i)=>({id:'photo'+i,number:i+1,capturedAt:'2026-12-04T01:00Z'})),l=R.layout(count);
+    await R.render({date:'2026-12-04',mode:'all',photos,totalPhotos:count,mapCanvas,pins:[{number:7,x:.5,y:.5}],distanceLabel:'未確定',routeNote:''},{createCanvas:()=>({getContext:()=>ctx}),decodeImage:async(_,p)=>({id:p.id,width:100,height:100})});
+    const x=Math.floor(48*l.scale),y=Math.floor(l.mapY*l.scale);
+    assert.deepEqual(calls.slice(0,4),[['draw','map'],['read',x,y,Math.ceil(1032*l.scale)-x,Math.ceil((l.mapY+l.mapH)*l.scale)-y],['write',x,y,[172,181,148,255]],['pin']]);
+    assert.equal(calls.filter(c=>c[0]==='write').length,1);assert.equal(calls.filter(c=>c[0]==='draw'&&c[1].startsWith('photo')).length,count);
+  }
+});
+test('map correction failure rejects output instead of returning a bright map',async()=>{
+  const ctx=new Proxy({measureText:s=>({width:s.length*10}),getImageData(){throw Error('read failed');}},{get:(o,k)=>k in o?o[k]:()=>{}});
+  let failed=false;try{await R.render({date:'2026-12-04',mode:'all',photos:[],mapCanvas:{},pins:[],distanceLabel:'未確定',routeNote:''},{createCanvas:()=>({getContext:()=>ctx})});}catch(e){failed=e.message==='read failed';}assert.ok(failed);
+});

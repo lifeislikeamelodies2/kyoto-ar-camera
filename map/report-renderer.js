@@ -1,5 +1,7 @@
 (function(root){
   'use strict';
+  const VERSION='20261206-map-export-v2';
+  const C=typeof module!=='undefined'&&typeof require==='function'?require('./core.js'):root.TravelCore;
   function choose(photos,mode,ids=[]){
     if(mode==='all')return photos.map((p,i)=>({...p,number:i+1}));
     const wanted=new Set(ids);
@@ -39,8 +41,16 @@
     if(includeMap){
     ctx.fillStyle='#e7dfcb';ctx.fillRect(48,L.mapY,L.mapW,L.mapH);
     if(data.mapCanvas){
-      // Snapshot already contains the live map's exact color treatment. Pins and photos stay unfiltered.
+      // WebGL snapshots do not contain the CSS filter. Apply the live map tone
+      // to the actual output pixels after scaling and before pins, labels or photos.
       ctx.drawImage(data.mapCanvas,48,L.mapY,L.mapW,L.mapH);
+      const x=Math.floor(48*L.scale),y=Math.floor(L.mapY*L.scale),
+        right=Math.min(L.pixelWidth,Math.ceil((48+L.mapW)*L.scale)),
+        bottom=Math.min(L.pixelHeight,Math.ceil((L.mapY+L.mapH)*L.scale));
+      const pixels=ctx.getImageData(x,y,right-x,bottom-y);
+      if(!pixels?.data?.length||typeof C?.applyMapTone!=='function')throw new Error('地図の色補正を適用できませんでした。最新ページを開き直してください。');
+      C.applyMapTone(pixels.data);
+      ctx.putImageData(pixels,x,y);
       ctx.save();ctx.beginPath();ctx.rect(48,L.mapY,L.mapW,L.mapH);ctx.clip();
       for(const p of data.pins||[])pin(ctx,48+p.x*L.mapW,L.mapY+p.y*L.mapH,p.color,p.number);
       ctx.restore();
@@ -76,6 +86,6 @@
     if(data.hasRoute)text('経路候補：FOSSGIS / OSRM · routing.openstreetmap.de',48,L.height-22,17,'#807b6c');
     return canvas;
   }
-  root.TravelReportRenderer={choose,layout,wrap,render};
+  root.TravelReportRenderer={VERSION,choose,layout,wrap,render};
   if(typeof module!=='undefined')module.exports=root.TravelReportRenderer;
 })(typeof globalThis!=='undefined'?globalThis:window);

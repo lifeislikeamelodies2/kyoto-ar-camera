@@ -10,14 +10,14 @@
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.css">
   <link rel="stylesheet" href="style.css?v=20261011-day-report">
   <script defer src="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.js"></script>
-  <script defer src="core.js?v=20261206-map-tone"></script>
+  <script defer src="core.js?v=20261206-map-export-v2"></script>
   <script defer src="store.js?v=20261022-thumbnails"></script>
   <script defer src="photo-images.js?v=20261022-thumbnails"></script>
   <script defer src="vendor/exifr-7.1.3.js"></script>
   <script defer src="photo-metadata.js?v=20261011-exif"></script>
-  <script defer src="report-renderer.js?v=20261206-map-tone"></script>
-  <script defer src="day-report.js?v=20261206-map-tone"></script>
-  <script defer src="app.js?v=20261206-map-tone"></script>
+  <script defer src="report-renderer.js?v=20261206-map-export-v2"></script>
+  <script defer src="day-report.js?v=20261206-map-export-v2"></script>
+  <script defer src="app.js?v=20261206-map-export-v2"></script>
 </head>
 <body>
   <svg class="sprite" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -90,7 +90,7 @@
     <fieldset class="report-modes"><legend>地図の掲載</legend><label class="check-row"><input type="checkbox" id="reportIncludeMap" checked>MAPをつける</label></fieldset>
     <div id="reportMap" aria-label="記録画像に掲載する１日の地図" hidden></div><p id="reportMapNote" class="fine" hidden></p>
     <p class="fine">１つの写真ピンを１スポットとして選べます。地点未設定の写真も掲載できます。写真が多い場合は、すべてを含む縦長の画像に縮小してまとめます。</p>
-    <button id="reportCreate" class="primary full">画像を作成して確認</button><p id="reportStatus" class="small" role="status" aria-live="polite"></p>
+    <button id="reportCreate" class="primary full">画像を作成して確認</button><p id="reportStatus" class="small" role="status" aria-live="polite"></p><p class="fine">画像生成版：2026.12.06 / MAP v2</p>
     <div id="reportResult" hidden><button id="reportSave" class="primary full">画像を保存・共有</button><p class="fine">iPhoneでは共有メニューの「画像を保存」、または下の画像を長押しして保存できます。</p><img id="reportImage" alt="距離・写真などをまとめた１日の記録"></div>
   </div></dialog>
   <input id="backupFile" type="file" accept="application/json,.json" hidden>
