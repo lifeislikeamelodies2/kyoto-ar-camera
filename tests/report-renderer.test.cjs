@@ -37,3 +37,5 @@ test('render includes all selected photos and labels only supplied daily distanc
   assert.ok(dimensions[1]<R.layout(2).pixelHeight);assert.equal(R.layout(2,false).mapH,0);
   for(const n of [0,1,18,500,2000]){const l=R.layout(n,false);assert.ok(l.pixelHeight<=16000&&l.pixelWidth*l.pixelHeight<=12000000);if(n)assert.ok(l.gridY+Math.floor((n-1)/2)*(l.cardH+l.gap)+l.cardH<l.height);}
 });
+
+test('pre-toned map is drawn once with no extra filters; photos are not tinted',async()=>{const draws=[],mapCanvas={id:'map'};const ctx=new Proxy({measureText:s=>({width:s.length*10}),drawImage(img){draws.push({id:img.id,filter:this.filter});},filter:'none'},{get:(o,k)=>k in o?o[k]:()=>{}});await R.render({date:'2026-12-04',mode:'all',photos:[{id:'photo',number:1,capturedAt:'2026-12-04T01:00Z'}],totalPhotos:1,mapCanvas,pins:[],distanceLabel:'未確定',routeNote:''},{createCanvas:()=>({getContext:()=>ctx}),decodeImage:async()=>({id:'photo',width:100,height:100})});assert.deepEqual(draws,[{id:'map',filter:'none'},{id:'photo',filter:'none'}]);});

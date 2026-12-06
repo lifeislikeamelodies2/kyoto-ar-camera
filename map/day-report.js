@@ -37,7 +37,8 @@
     if(!points.length)return;
     if(!window.maplibregl){mapError=true;status('地図を読み込めませんでした。ページを再読み込みしてください。');return;}
     try{
-      const current=map=new maplibregl.Map({container:'reportMap',center:points[0],zoom:12,bearing:0,pitch:0,interactive:false,pixelRatio:2,canvasContextAttributes:{preserveDrawingBuffer:true},attributionControl:false,style:{version:8,sources:{osm:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,maxzoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'}},layers:[{id:'report-base',type:'raster',source:'osm'}]}});
+      const current=map=new maplibregl.Map({container:'reportMap',center:points[0],zoom:12,bearing:0,pitch:0,interactive:false,pixelRatio:2,canvasContextAttributes:{preserveDrawingBuffer:true},attributionControl:false,style:C.mapStyle()});
+      current.getCanvas().style.filter=C.MAP_FILTER;
       current.addControl(new maplibregl.AttributionControl({compact:false}),'bottom-right');
       const bounds=points.reduce((bounds,p)=>bounds.extend(p),new maplibregl.LngLatBounds(points[0],points[0]));
       current.fitBounds(bounds,{padding:{top:44,bottom:36,left:32,right:32},maxZoom:15,duration:0});
@@ -45,9 +46,7 @@
         if(token!==session||current!==map||!includeMap())return;
         const segments=data.route?.segments||[];
         current.addSource('report-route',{type:'geojson',data:{type:'FeatureCollection',features:segments.map(s=>({type:'Feature',properties:{kind:s.kind},geometry:{type:'LineString',coordinates:s.coordinates}}))}});
-        current.addLayer({id:'report-route-halo',type:'line',source:'report-route',paint:{'line-color':'#fff9e9','line-width':7}});
-        current.addLayer({id:'report-road',type:'line',source:'report-route',filter:['==',['get','kind'],'road'],paint:{'line-color':'#425f4c','line-width':4}});
-        current.addLayer({id:'report-manual',type:'line',source:'report-route',filter:['!=',['get','kind'],'road'],paint:{'line-color':'#a87d3d','line-width':3,'line-dasharray':[2,2]}});
+        for(const layer of C.mapRouteLayers('report','report-route'))current.addLayer(layer);
         updatePins();
       });
       current.on('error',()=>{if(token===session&&current===map&&includeMap()){mapError=true;status('地図の読み込みに失敗しました。MAPをつけない設定でも画像を作成できます。');}});
@@ -74,7 +73,9 @@
       if(token!==session)return;
       let pins=[];
       if(withMap&&map){
-        const original=map.getCanvas();snapshot=document.createElement('canvas');snapshot.width=original.width;snapshot.height=original.height;snapshot.getContext('2d').drawImage(original,0,0);
+        const original=map.getCanvas();snapshot=document.createElement('canvas');snapshot.width=original.width;snapshot.height=original.height;const ctx=snapshot.getContext('2d',{willReadFrequently:true});if(!ctx)throw new Error('地図画像を作成できませんでした。');
+        ctx.drawImage(original,0,0);
+        const pixels=ctx.getImageData(0,0,snapshot.width,snapshot.height);C.applyMapTone(pixels.data);ctx.putImageData(pixels,0,0);
         const rect=map.getContainer();pins=photos.filter(p=>C.validPoint(p.point)).map(p=>{const xy=map.project(p.point);return {number:p.number,color:p.color,x:xy.x/rect.clientWidth,y:xy.y/rect.clientHeight};});
       }
       if(document.fonts)await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,2500))]);

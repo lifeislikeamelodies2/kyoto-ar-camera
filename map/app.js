@@ -42,15 +42,14 @@
   function initMap(){
     if(!window.maplibregl){hint('地図を読み込めませんでした。通信を確認して再読み込みしてください。');return;}
     try{
-      const map=state.map=new maplibregl.Map({container:'map',center:[135.7681,35.0116],zoom:13,bearing:0,pitch:0,maxPitch:0,minZoom:2,maxZoom:19,attributionControl:false,dragRotate:false,touchPitch:false,style:{version:8,sources:{osm:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,maxzoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'}},layers:[{id:'paper-map',type:'raster',source:'osm',paint:{'raster-saturation':-.5,'raster-contrast':-.08}}]}});
+      const map=state.map=new maplibregl.Map({container:'map',center:[135.7681,35.0116],zoom:13,bearing:0,pitch:0,maxPitch:0,minZoom:2,maxZoom:19,attributionControl:false,dragRotate:false,touchPitch:false,style:C.mapStyle()});
+      map.getCanvas().style.filter=C.MAP_FILTER;
       map.addControl(new maplibregl.AttributionControl({compact:false}),'bottom-right');
       map.addControl(new maplibregl.ScaleControl({maxWidth:70,unit:'metric'}),'bottom-left');
       map.on('load',()=>{
         state.mapReady=true;
         map.addSource('journey',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
-        map.addLayer({id:'journey-halo',type:'line',source:'journey',paint:{'line-color':'#fff9e9','line-width':7,'line-opacity':.85}});
-        map.addLayer({id:'journey-road',type:'line',source:'journey',filter:['==',['get','kind'],'road'],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#466452','line-width':4}});
-        map.addLayer({id:'journey-manual',type:'line',source:'journey',filter:['!=',['get','kind'],'road'],paint:{'line-color':'#a87d3d','line-width':3,'line-dasharray':[2,2]}});
+        for(const layer of C.mapRouteLayers('journey','journey'))map.addLayer(layer);
         renderMap();updateZoomLimit();fitDay(false);startLocation(false);
         if(typeof DeviceOrientationEvent!=='undefined' && typeof DeviceOrientationEvent.requestPermission!=='function')enableHeading();
         else hint('現在地ボタンで端末の向きを許可できます');

@@ -39,7 +39,8 @@
     if(includeMap){
     ctx.fillStyle='#e7dfcb';ctx.fillRect(48,L.mapY,L.mapW,L.mapH);
     if(data.mapCanvas){
-      ctx.save();ctx.filter='sepia(0.45) saturate(0.65)';ctx.drawImage(data.mapCanvas,48,L.mapY,L.mapW,L.mapH);ctx.restore();
+      // Snapshot already contains the live map's exact color treatment. Pins and photos stay unfiltered.
+      ctx.drawImage(data.mapCanvas,48,L.mapY,L.mapW,L.mapH);
       ctx.save();ctx.beginPath();ctx.rect(48,L.mapY,L.mapW,L.mapH);ctx.clip();
       for(const p of data.pins||[])pin(ctx,48+p.x*L.mapW,L.mapY+p.y*L.mapH,p.color,p.number);
       ctx.restore();

@@ -1,6 +1,37 @@
 (function (root) {
   'use strict';
   const colors = ['#796f53', '#4e7868', '#537c9b', '#8a6190', '#b47532'];
+  // The live WebGL map and report map share one cartographic style.
+  const MAP_TONE=Object.freeze({sepia:.65,saturate:.5,contrast:.91,brightness:1.01});
+  const MAP_FILTER=Object.entries(MAP_TONE).map(([name,value])=>name+'('+value+')').join(' ');
+  function mapStyle(){
+    return {version:8,sources:{osm:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,maxzoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'}},layers:[{id:'paper-map',type:'raster',source:'osm',paint:{'raster-saturation':-.5,'raster-contrast':-.08}}]};
+  }
+  function mapRouteLayers(prefix,source){
+    return [
+      {id:prefix+'-halo',type:'line',source,paint:{'line-color':'#fff9e9','line-width':7,'line-opacity':.85}},
+      {id:prefix+'-road',type:'line',source,filter:['==',['get','kind'],'road'],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#466452','line-width':4}},
+      {id:prefix+'-manual',type:'line',source,filter:['!=',['get','kind'],'road'],paint:{'line-color':'#a87d3d','line-width':3,'line-dasharray':[2,2]}}
+    ];
+  }
+  // CSS filters affect display, not WebGL canvas pixels. Bake the equivalent
+  // sRGB filter matrices into an export snapshot, including on iOS Safari
+  // where CanvasRenderingContext2D.filter is not consistently available.
+  function applyMapTone(rgba){
+    const {sepia:s,saturate:t,contrast:c,brightness:b}=MAP_TONE;
+    const clamp=x=>Math.max(0,Math.min(255,x));
+    const sr=1-s+s*.393,sg=1-s+s*.686,sb=1-s+s*.131;
+    const rr=s*.769,rb=s*.189,gr=s*.349,gb=s*.168,br=s*.272,bg=s*.534;
+    for(let i=0;i<rgba.length;i+=4){
+      const r=rgba[i],g=rgba[i+1],v=rgba[i+2];
+      const x=clamp(sr*r+rr*g+rb*v),y=clamp(gr*r+sg*g+gb*v),z=clamp(br*r+bg*g+sb*v);
+      const l=.213*x+.715*y+.072*z;
+      rgba[i]=clamp(clamp((l+t*(x-l)-127.5)*c+127.5)*b);
+      rgba[i+1]=clamp(clamp((l+t*(y-l)-127.5)*c+127.5)*b);
+      rgba[i+2]=clamp(clamp((l+t*(z-l)-127.5)*c+127.5)*b);
+    }
+    return rgba;
+  }
   function day(iso) {
     const d = new Date(iso);
     if (!Number.isFinite(d.getTime())) throw new Error('撮影日時が正しくありません。');
@@ -43,7 +74,7 @@
     }
     return r;
   }
-  const api = { colors, day, validPoint, distance, length, dailyPhotos, totalDistance, pinColor, formatDistance, initialMode, draftFromPhotos, straightSegments, validateRoute };
+  const api = { colors, MAP_TONE, MAP_FILTER, mapStyle, mapRouteLayers, applyMapTone, day, validPoint, distance, length, dailyPhotos, totalDistance, pinColor, formatDistance, initialMode, draftFromPhotos, straightSegments, validateRoute };
   root.TravelCore = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

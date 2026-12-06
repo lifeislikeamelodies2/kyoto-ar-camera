@@ -68,3 +68,6 @@ test('initial route assigns the mode to the outgoing segment and retains explici
   assert.deepEqual(C.straightSegments(draft.points).map(s=>s.mode),['car','transit']);
   assert.deepEqual(C.straightSegments(C.draftFromPhotos(photos,date,'foot').points).map(s=>s.mode),['foot','foot']);
 });
+
+test('shared map appearance has the original raster and CSS tone settings',()=>{assert.equal(C.MAP_FILTER,'sepia(0.65) saturate(0.5) contrast(0.91) brightness(1.01)');assert.deepEqual(C.mapStyle().layers[0].paint,{'raster-saturation':-.5,'raster-contrast':-.08});const live=C.mapRouteLayers('journey','journey'),report=C.mapRouteLayers('report','report-route');assert.deepEqual(live.map(({id,source,...rest})=>rest),report.map(({id,source,...rest})=>rest));assert.equal(live[1].paint['line-color'],'#466452');});
+test('map tone converts pixel RGB in place and preserves alpha',()=>{const input=new Uint8ClampedArray([100,200,70,255,255,255,255,128,0,0,0,0]);assert.equal(C.applyMapTone(input),input);assert.deepEqual([...input],[172,181,148,255,246,246,241,128,12,12,12,0]);});
