@@ -301,6 +301,7 @@
   }
   async function readUploadPhoto(){
     const ticket=++uploadTicket,files=Array.from($('photoFile').files),file=files[0];
+    if(files.length>5){resetUpload();$('photoMetadataStatus').textContent='一度に追加できる写真は最大5枚です。5枚以下を選び直し、残りは次回追加してください。';return;}
     uploadBatch=null;$('uploadBatchList').replaceChildren();$('uploadBatchFields').hidden=true;$('uploadSingleFields').hidden=false;$('photoTime').disabled=false;
     if(files.length>1){await readUploadBatch(files,ticket);return;}
     uploadFile=null;uploadMetadata=null;clearUploadMap();$('photoGpsSection').hidden=true;$('photoTime').value='';$('photoTimeNote').textContent='';

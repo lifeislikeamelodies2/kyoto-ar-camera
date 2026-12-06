@@ -10,7 +10,7 @@
   function controls(){
     $('count').textContent=selected.size+' / '+R.MAX+'枚選択中';
     const rest=daily().filter(p=>!used.has(p.id)&&!selected.has(p.id)).length;
-    $('limit').textContent=selected.size===R.MAX&&rest>0?'上限4枚です。残り'+rest+'枚は保存後、次のアルバム画像を作成してください。':'';
+    $('limit').textContent=selected.size===R.MAX&&rest>0?'上限'+R.MAX+'枚です。残り'+rest+'枚は保存後、次のアルバム画像を作成してください。':'';
     $('create').disabled=busy||loading||!selected.size||!date()||!$('place').value.trim();
     $('files').disabled=loading||busy;$('date').disabled=loading||busy;$('first').disabled=loading||busy;$('clear').disabled=loading||busy;$('place').disabled=busy;
     $('photoLocation').disabled=busy||locationBusy;$('currentLocation').disabled=busy||locationBusy;
@@ -24,7 +24,7 @@
     for(const [i,p] of photos.entries()){
       const row=el('article');row.className='photo';const img=el('img');img.alt='写真 '+(i+1);img.loading='lazy';if(p.thumb){img.src=URL.createObjectURL(p.thumb);urls.push(img.src);}
       const body=el('div'),label=el('label'),check=el('input');check.type='checkbox';check.checked=selected.has(p.id);
-      check.onchange=()=>{if(check.checked&&selected.size>=R.MAX){check.checked=false;$('limit').textContent='最大4枚です。残りは2枚目以降を作成してください。';return;}if(check.checked)selected.add(p.id);else selected.delete(p.id);invalidate();controls();};
+      check.onchange=()=>{if(check.checked&&selected.size>=R.MAX){check.checked=false;$('limit').textContent='最大'+R.MAX+'枚です。残りは2枚目以降を作成してください。';return;}if(check.checked)selected.add(p.id);else selected.delete(p.id);invalidate();controls();};
       label.append(check,document.createTextNode('写真 '+(i+1)+(used.has(p.id)?'（作成済み）':'')));
       const memo=el('textarea');memo.maxLength=48;memo.placeholder='メモ（任意）';memo.value=p.memo||'';memo.setAttribute('aria-label','写真 '+(i+1)+' のメモ');
       memo.oninput=()=>{p.memo=memo.value;invalidate();enqueue(()=>S.patch(p.id,{memo:p.memo}));};
@@ -39,6 +39,7 @@
   $('clear').onclick=()=>{selected.clear();invalidate();renderPhotos();};
   $('files').onchange=async()=>{
     const files=[...$('files').files],fallback=date();if(!files.length)return;if(!fallback){$('importStatus').textContent='日付を選択してください。';$('files').value='';return;}
+    if(files.length>5){$('importStatus').textContent='一度に追加できる写真は最大5枚です。5枚以下を選び直し、残りは次回追加してください。';$('files').value='';return;}
     loading=true;invalidate();controls();let ok=0,failed=[];
     try{
       for(const [i,file] of files.entries()){
