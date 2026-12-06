@@ -12,6 +12,9 @@
     const locked=loading||busy,remaining=R.MAX-selected.size;
     $('count').textContent=selected.size+' / '+R.MAX+'枚選択中';
     $('subtitleCount').textContent=$('subtitle').value.length+' / 24文字';
+    const weatherSelected=Object.hasOwn(R.WEATHER,$('weather').value);
+    $('weatherComments').hidden=!weatherSelected;
+    for(const id of ['weatherComment1','weatherComment2'])$(id).disabled=locked||!weatherSelected;
     $('pick').textContent=remaining>0?'端末から写真を選択（あと'+remaining+'枚）':'10枚選択済み';
     $('limit').textContent=remaining===0?'上限10枚です。追加するには選択を解除するか、次のアルバムを作成してください。':'';
     $('create').disabled=locked||!selected.size||!date()||!$('place').value.trim();
@@ -50,16 +53,18 @@
   }
   function saveSettings(){
     const d=date();if(!d)return;
-    const settings={...days.get(d),date:d,place:$('place').value.trim(),subtitle:$('subtitle').value.trim(),weather:$('weather').value,color};
+    const settings={...days.get(d),date:d,place:$('place').value.trim(),subtitle:$('subtitle').value.trim(),weather:$('weather').value,weatherComments:[$('weatherComment1').value.trim(),$('weatherComment2').value.trim()],color};
     days.set(d,settings);invalidate();enqueue(()=>S.saveDay(settings));controls();
   }
   function changeDay(){
     invalidate();used=new Set();const settings=days.get(date())||{};
     $('subtitle').value=String(settings.subtitle||'').slice(0,24);$('weather').value=Object.hasOwn(R.WEATHER,settings.weather)?settings.weather:'';
+    const comments=Array.isArray(settings.weatherComments)?settings.weatherComments:[];
+    $('weatherComment1').value=String(comments[0]||'').slice(0,18);$('weatherComment2').value=String(comments[1]||'').slice(0,18);
     $('place').value=String(settings.place||'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean).join('／');
     color=Object.hasOwn(R.COLORS,settings.color)?settings.color:'white';selected=new Set(daily().slice(0,R.MAX).map(p=>p.id));$('importStatus').textContent='';status('');renderColors();renderPhotos();
   }
-  $('date').onchange=changeDay;$('place').oninput=saveSettings;$('subtitle').oninput=saveSettings;$('weather').onchange=saveSettings;
+  $('date').onchange=changeDay;$('place').oninput=saveSettings;$('subtitle').oninput=saveSettings;$('weather').onchange=saveSettings;$('weatherComment1').oninput=saveSettings;$('weatherComment2').oninput=saveSettings;
   $('colorToggle').onclick=()=>{const expanded=$('colors').hidden;$('colors').hidden=!expanded;$('colorToggle').setAttribute('aria-expanded',String(expanded));};
   $('first').onclick=()=>{selected=new Set(daily().slice(0,R.MAX).map(p=>p.id));invalidate();renderPhotos();};
   $('clear').onclick=()=>{selected.clear();invalidate();renderPhotos();};
@@ -89,7 +94,7 @@
   $('create').onclick=async()=>{
     if(loading||busy||$('create').disabled)return;
     invalidate();const token=version,photos=chosen(),d=date(),place=$('place').value.trim();busy=true;controls();status('プレビューを作成しています…');let canvas;
-    try{await writes;canvas=await R.render({date:d,place,subtitle:$('subtitle').value.trim(),weather:$('weather').value,color,photos},{canvas:(w,h)=>{const c=el('canvas');c.width=w;c.height=h;return c;},image:async p=>S.decode(await S.blob(p.id)),release:S.release});
+    try{await writes;canvas=await R.render({date:d,place,subtitle:$('subtitle').value.trim(),weather:$('weather').value,weatherComments:[$('weatherComment1').value.trim(),$('weatherComment2').value.trim()],color,photos},{canvas:(w,h)=>{const c=el('canvas');c.width=w;c.height=h;return c;},image:async p=>S.decode(await S.blob(p.id)),release:S.release});
       const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('画像を作成できませんでした。')),'image/png'));
       if(token!==version)return;resultBlob=blob;resultUrl=URL.createObjectURL(blob);renderedIds=photos.map(p=>p.id);$('preview').src=resultUrl;$('result').hidden=false;status('プレビューができました。確認して下の保存ボタンを押してください。');$('result').scrollIntoView({behavior:'smooth'});
     }catch(e){status(e.message||'画像の作成に失敗しました。');}finally{if(canvas)canvas.width=canvas.height=1;busy=false;controls();}

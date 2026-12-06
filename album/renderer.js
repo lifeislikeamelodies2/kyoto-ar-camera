@@ -3,6 +3,7 @@
   const MAX=10,WIDTH=1080,HEIGHT=1920,TOP=322,BOTTOM=1788,MARGIN=48,GAP=16;
   const MINCHO='"Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP","Noto Serif JP","MS PMincho",serif';
   const GOTHIC='"Hiragino Sans","Yu Gothic","Noto Sans CJK JP",sans-serif';
+  const SUBTITLE='"Hiragino Sans W3","Hiragino Sans","Yu Gothic","Noto Sans CJK JP",sans-serif';
   const LATIN='Georgia,"Times New Roman",serif';
   const COLORS={pink:{label:'薄紅色',bg:'#f4dce2',ink:'#59474b',muted:'#826c71',mat:'#ead1d7'},purple:{label:'藤色',bg:'#e6def3',ink:'#4e4659',muted:'#766d82',mat:'#dad1e7'},teal:{label:'浅葱色',bg:'#d1e9eb',ink:'#38565a',muted:'#607f82',mat:'#c4dfe1'},orange:{label:'橙色',bg:'#f7e0c5',ink:'#624e3e',muted:'#876f5d',mat:'#ebd2b9'},white:{label:'白色',bg:'#faf7f0',ink:'#454b38',muted:'#777b6b',mat:'#e9e5dd'}};
   const WEATHER={sunny:'晴れ',partly:'晴れ時々曇り',cloudy:'曇り',rain:'雨',cloudRain:'曇り時々雨',snow:'雪'};
@@ -45,13 +46,18 @@
       text('KYOTO · TRAVEL JOURNAL',64,78,25,LATIN,p.ink,475);
       text('旅のしるし',60,204,96,MINCHO,p.ink,510);
       const subtitle=String(data.subtitle||'').replace(/\s+/g,' ').trim().slice(0,24);
-      if(subtitle)text(subtitle,64,258,fit(ctx,subtitle,30,18,510,MINCHO),MINCHO,p.ink,510);
+      if(subtitle)text(subtitle,64,253,fit(ctx,subtitle,24,15,510,SUBTITLE),SUBTITLE,p.ink,510);
       rule(64,subtitle?286:264,132,subtitle?286:264);rule(606,74,606,272);
       const date=formatDate(data.date),place=String(data.place||'').replace(/\r?\n/g,'／').trim(),metaX=665,metaW=367;
       ctx.strokeStyle=p.ink;ctx.lineWidth=2.4;
       ctx.strokeRect(628,100,25,23);rule(628,107,653,107);rule(634,95,634,103);rule(647,95,647,103);
       text(date,metaX,125,fit(ctx,date,35,20,metaW,MINCHO),MINCHO,p.ink,metaW);
       const hasWeather=weatherIcon(ctx,data.weather,683,171,p.ink,p.bg);
+      if(hasWeather){
+        const notes=(Array.isArray(data.weatherComments)?data.weatherComments:[]).slice(0,2).map(s=>String(s||'').replace(/\s+/g,' ').trim().slice(0,18));
+        const visible=notes.filter(Boolean),size=visible.reduce((v,s)=>Math.min(v,fit(ctx,s,20,13,312,SUBTITLE)),20);
+        visible.forEach((s,i)=>text(s,720,visible.length===1?178:166+i*25,size,SUBTITLE,p.muted,312));
+      }
       const dy=hasWeather?43:0;
       ctx.beginPath();ctx.moveTo(640.5,217+dy);ctx.bezierCurveTo(634,208+dy,628,201+dy,628,193+dy);ctx.bezierCurveTo(628,176+dy,653,176+dy,653,193+dy);ctx.bezierCurveTo(653,201+dy,647,208+dy,640.5,217+dy);ctx.stroke();ctx.beginPath();ctx.arc(640.5,193+dy,4,0,Math.PI*2);ctx.stroke();
       text(place,metaX,208+dy,fit(ctx,place,34,17,metaW,MINCHO),MINCHO,p.ink,metaW);
