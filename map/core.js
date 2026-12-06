@@ -22,10 +22,18 @@
     return colors[limits.filter(x => n >= x).length];
   }
   const formatDistance = meters => meters < 1000 ? Math.round(meters) + ' m' : (meters / 1000).toFixed(1) + ' km';
-  function draftFromPhotos(photos, date, mode = 'foot') {
-    return { date, confirmed: false, updatedAt: new Date().toISOString(), points: dailyPhotos(photos,date).filter(p=>validPoint(p.point)).map(p=>({id:p.id,photoId:p.id,point:[...p.point],label:p.title || new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit'}).format(new Date(p.capturedAt)) + ' の写真', mode})), segments: [] };
+  // Initial suggestions only: compare adjacent photo pins, not estimated road travel time.
+  function initialMode(a,b) {
+    if (!validPoint(a?.point) || !validPoint(b?.point) || !a.capturedAt || !b.capturedAt) return 'car';
+    const elapsed = Date.parse(b.capturedAt) - Date.parse(a.capturedAt);
+    return Number.isFinite(elapsed) && elapsed >= 0 && elapsed <= 5*60*1000 && distance(a.point,b.point) <= 1000 ? 'foot' : 'car';
   }
-  function straightSegments(points) { return points.slice(1).map((p,i)=>({mode:points[i].mode || 'foot',kind:'straight',coordinates:[[...points[i].point],[...p.point]]})); }
+  function draftFromPhotos(photos, date, mode) {
+    const pinned = dailyPhotos(photos,date).filter(p=>validPoint(p.point));
+    const points = pinned.map((p,i)=>({id:p.id,photoId:p.id,point:[...p.point],label:p.title || new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit'}).format(new Date(p.capturedAt)) + ' の写真', mode:mode || initialMode(p,pinned[i+1])}));
+    return { date, confirmed:false, updatedAt:new Date().toISOString(), points, segments:[] };
+  }
+  function straightSegments(points) { return points.slice(1).map((p,i)=>({mode:points[i].mode || 'car',kind:'straight',coordinates:[[...points[i].point],[...p.point]]})); }
   function validateRoute(r) {
     if (!r || !/^\d{4}-\d{2}-\d{2}$/.test(r.date) || day(r.date+'T12:00:00+09:00')!==r.date || !Array.isArray(r.points) || r.points.length < 2 || r.points.length > 300 || !Array.isArray(r.segments) || r.segments.length !== r.points.length - 1) throw new Error('ルートの形式が正しくありません。');
     for (const p of r.points) if (!validPoint(p.point) || typeof p.id !== 'string' || typeof p.label !== 'string' || !['foot','car','transit','manual'].includes(p.mode)) throw new Error('経由地点の形式が正しくありません。');
@@ -35,7 +43,7 @@
     }
     return r;
   }
-  const api = { colors, day, validPoint, distance, length, dailyPhotos, totalDistance, pinColor, formatDistance, draftFromPhotos, straightSegments, validateRoute };
+  const api = { colors, day, validPoint, distance, length, dailyPhotos, totalDistance, pinColor, formatDistance, initialMode, draftFromPhotos, straightSegments, validateRoute };
   root.TravelCore = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

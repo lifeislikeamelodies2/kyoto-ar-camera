@@ -155,7 +155,7 @@
     const draft=C.draftFromPhotos(state.photos,state.date);
     if(draft.points.length<2){toast('撮影地点のある写真が２枚以上必要です。');return;}
     draft.segments=C.straightSegments(draft.points);draft.photoSignature=photoSignature();state.draft=draft;state.history=[];
-    renderRoutePanel();renderMap();fitDay();toast('最初は撮影地点を直線で結んでいます。「道に沿う候補を取得」で徒歩・車の候補を表示できます。');
+    renderRoutePanel();renderMap();fitDay();toast('移動手段を車／徒歩で仮設定しました。区間ごとに確認・修正し、「道に沿う候補を取得」を押してください。');
   }
   function pushHistory(){if(state.draft){state.history.push(clone(state.draft));if(state.history.length>30)state.history.shift();}}
   function resetDraft(){state.draft.confirmed=false;state.draft.segments=C.straightSegments(state.draft.points);$('routeReviewed').checked=false;renderEditor();renderMap();}
@@ -195,7 +195,7 @@
       const changed={point,accuracy:null,positionAt:null};if(!p.point)changed.color=C.pinColor(state.prefs.colorMode,count+1,C.totalDistance(state.routes));
       const number=photoNumber(place.id);place.saving=true;
       try{await DB.updatePhotoDetails(p.id,changed);if(state.placing===place)endPlace();await refresh();toast(`写真 ${number} の撮影地点を保存しました。`);}finally{place.saving=false;}
-    }else if(state.draft){pushHistory();state.draft.points.splice(place.after+1,0,{id:crypto.randomUUID(),point,label:'寄り道・経由地',mode:state.draft.points[place.after]?.mode||'foot'});endPlace();resetDraft();toast('経由地を追加しました。丸い番号をドラッグすると位置を調整できます。');}
+    }else if(state.draft){pushHistory();state.draft.points.splice(place.after+1,0,{id:crypto.randomUUID(),point,label:'寄り道・経由地',mode:state.draft.points[place.after]?.mode||'car'});endPlace();resetDraft();toast('経由地を追加しました。丸い番号をドラッグすると位置を調整できます。');}
   }
   async function routeSegment(a,b,signal){
     const delay=Math.max(0,1100-(Date.now()-lastRouteRequest));if(delay)await new Promise(resolve=>setTimeout(resolve,delay));

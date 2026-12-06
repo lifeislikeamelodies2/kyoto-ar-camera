@@ -41,3 +41,30 @@ test('route validation rejects malformed backup geometry and disconnected paths'
   assert.throws(()=>C.validateRoute({...r,segments:[]}));
   assert.throws(()=>C.validateRoute({...r,segments:[{mode:'foot',kind:'road',coordinates:[[0,0],[1,0]]}]}));
 });
+
+test('initial mode uses both inclusive distance and capture-time thresholds',()=>{
+  const a={point:[0,0],capturedAt:'2026-12-04T01:00:00Z'};
+  const b=(meters,seconds)=>({point:[meters/6371008.8*180/Math.PI,0],capturedAt:new Date(Date.parse(a.capturedAt)+seconds*1000).toISOString()});
+  assert.equal(C.initialMode(a,b(999,300)),'foot');
+  assert.equal(C.initialMode(a,b(1000,300)),'foot');
+  assert.equal(C.initialMode(a,b(1001,300)),'car');
+  assert.equal(C.initialMode(a,b(100,301)),'car');
+  assert.equal(C.initialMode(a,b(0,0)),'foot');
+  assert.equal(C.initialMode(a,b(100,-1)),'car');
+  assert.equal(C.initialMode(a,{point:[0,0],capturedAt:'invalid'}),'car');
+  assert.equal(C.initialMode(a,undefined),'car');
+});
+test('initial route assigns the mode to the outgoing segment and retains explicit overrides',()=>{
+  const date='2026-12-04',photos=[
+    {id:'c',point:[135.01,35],capturedAt:'2026-12-04T01:20:00Z'},
+    {id:'b',point:[135.001,35],capturedAt:'2026-12-04T01:05:00Z'},
+    {id:'a',point:[135,35],capturedAt:'2026-12-04T01:00:00Z'},
+    {id:'missing',point:null,capturedAt:'2026-12-04T01:03:00Z'}
+  ];
+  const draft=C.draftFromPhotos(photos,date);
+  assert.deepEqual(draft.points.map(p=>p.id),['a','b','c']);
+  assert.deepEqual(C.straightSegments(draft.points).map(s=>s.mode),['foot','car']);
+  draft.points[0].mode='car';draft.points[1].mode='transit';
+  assert.deepEqual(C.straightSegments(draft.points).map(s=>s.mode),['car','transit']);
+  assert.deepEqual(C.straightSegments(C.draftFromPhotos(photos,date,'foot').points).map(s=>s.mode),['foot','foot']);
+});

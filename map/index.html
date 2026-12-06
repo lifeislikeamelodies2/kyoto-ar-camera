@@ -10,14 +10,14 @@
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.css">
   <link rel="stylesheet" href="style.css?v=20261011-day-report">
   <script defer src="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.js"></script>
-  <script defer src="core.js?v=1"></script>
+  <script defer src="core.js?v=20261206-auto-mode"></script>
   <script defer src="store.js?v=20261022-thumbnails"></script>
   <script defer src="photo-images.js?v=20261022-thumbnails"></script>
   <script defer src="vendor/exifr-7.1.3.js"></script>
   <script defer src="photo-metadata.js?v=20261011-exif"></script>
   <script defer src="report-renderer.js?v=20261205-optional-map"></script>
   <script defer src="day-report.js?v=20261205-optional-map"></script>
-  <script defer src="app.js?v=20261206-photo-limit"></script>
+  <script defer src="app.js?v=20261206-auto-mode"></script>
 </head>
 <body>
   <svg class="sprite" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -55,7 +55,7 @@
       <div id="routeSummary"></div>
       <div id="routeEditor" hidden>
         <div class="route-editor-heading"><span class="draft-tag" id="routeTag">確認前のルート</span><button id="cancelEdit" class="quiet">編集を終了</button></div>
-        <p class="small">撮影時刻順に並べています。通った場所を加え、地図と照らして確認してください。</p>
+        <p class="small">撮影時刻順に並べています。新規ルートは原則「車」、隣の写真ピンとの直線距離が1km以内かつ撮影時刻差が5分以内の場合は「徒歩」で仮設定します。区間ごとの移動手段を確認・修正し、地図と照らし合わせてください。</p>
         <ol id="waypoints"></ol>
         <button id="addWaypoint" class="secondary full">＋ 地図から経由地を追加</button>
         <div class="route-controls"><button id="calculate" class="secondary">道に沿う候補を取得</button><button id="undoRoute" class="quiet">１つ戻す</button></div>
